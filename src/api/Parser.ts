@@ -7,7 +7,7 @@ export default class Parser {
     private expect(tokens: Stream<Token>, expectedType: TokenType): Token {
         const token = tokens.next();
         if (!token || token.type !== expectedType) {
-            throw new Error(`Expected token of type ${TokenType[expectedType]}, but got ${token ? TokenType[token.type] : "null"}`);
+            throw new Error(`Expected token of type ${TokenType[expectedType]}, but got ${token ? TokenType[token.type] : "end of input"}`);
         }
 
         return token;
@@ -85,7 +85,7 @@ export default class Parser {
                 candidateToken.type !== TokenType.StringLiteral
             )
         ) {
-            throw new Error(`Expected identifier, number literal, or string literal, but got ${candidateToken ? TokenType[candidateToken.type] : "null"}`);
+            throw new Error(`Expected identifier, number literal, or string literal, but got ${candidateToken ? TokenType[candidateToken.type] : "end of input"}`);
         }
 
         let candidate = new AST(ASTRule.Identifier, candidateToken.value);
@@ -106,7 +106,7 @@ export default class Parser {
         if (tokens.hasNext()) {
             let nextToken = tokens.peek()!;
             
-            while (nextToken.type === TokenType.Dot) {
+            while (nextToken?.type === TokenType.Dot) {
                 tokens.next(); // Consume the dot
                 const propertyToken = this.expect(tokens, TokenType.Identifier);
                 const propertyNode = new AST(ASTRule.PropAccess, propertyToken.value);
@@ -121,10 +121,10 @@ export default class Parser {
             }
 
             while (
-                nextToken.type == TokenType.Plus ||
-                nextToken.type == TokenType.Minus ||
-                nextToken.type == TokenType.Multiply ||
-                nextToken.type == TokenType.Divide
+                nextToken?.type == TokenType.Plus ||
+                nextToken?.type == TokenType.Minus ||
+                nextToken?.type == TokenType.Multiply ||
+                nextToken?.type == TokenType.Divide
             ) {
                 tokens.next(); // Consume the operator
                 const operatorNode = new AST(ASTRule.Add, nextToken.value);
@@ -153,12 +153,12 @@ export default class Parser {
             }
 
             if (
-                nextToken.type === TokenType.Equal ||
-                nextToken.type === TokenType.NotEqual ||
-                nextToken.type === TokenType.LessThan ||
-                nextToken.type === TokenType.GreaterThan ||
-                nextToken.type === TokenType.LessThanOrEqual ||
-                nextToken.type === TokenType.GreaterThanOrEqual
+                nextToken?.type === TokenType.Equal ||
+                nextToken?.type === TokenType.NotEqual ||
+                nextToken?.type === TokenType.LessThan ||
+                nextToken?.type === TokenType.GreaterThan ||
+                nextToken?.type === TokenType.LessThanOrEqual ||
+                nextToken?.type === TokenType.GreaterThanOrEqual
             ) {
                 tokens.next(); // Consume the operator
                 const operatorNode = new AST(ASTRule.Add, nextToken.value);
@@ -211,7 +211,7 @@ export default class Parser {
                 conclusionToken.type !== TokenType.Strict
             )
         ) {
-            throw new Error(`Expected conclusion token (Reject or Strict), but got ${conclusionToken ? TokenType[conclusionToken.type] : "null"}`);
+            throw new Error(`Expected conclusion token (Reject or Strict), but got ${conclusionToken ? TokenType[conclusionToken.type] : "end of input"}`);
         }
 
         switch (conclusionToken.type) {

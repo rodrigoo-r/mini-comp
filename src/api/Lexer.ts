@@ -84,6 +84,11 @@ export default class Lexer {
     public lex(input: string): Token[] {
         const tokens: Token[] = [];
 
+        // Reinicia el estado: si una ejecución anterior lanzó un error, pudo quedar a medias
+        this.current = "";
+        this.col = 1;
+        this.isNumber = false;
+
         for (let i = 0; i < input.length; i++) {
             const char = input[i];
 
