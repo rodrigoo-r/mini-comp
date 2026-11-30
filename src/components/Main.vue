@@ -20,6 +20,7 @@ import { getAutomaton, simulate, lexemeOf } from '../api/Automata'
 // @ts-ignore
 import AutomatonViewer from './AutomatonViewer.vue'
 import { computed } from 'vue'
+import { buildLexicalGroups, buildConversion } from '../api/Report'
 
 const inputText = ref('Given(Transaction t{Amount}, Client c{Money}) -> Such(t.Amount > c.Money) -> Reject')
 const loading = ref(false)
@@ -97,6 +98,14 @@ const selectedTrace = computed(() =>
     selectedToken.value && selectedAutomaton.value
         ? simulate(selectedAutomaton.value, lexemeOf(selectedToken.value))
         : null
+);
+
+// Secciones 2.1 y 2.1.1 (solo presentación, a partir de los tokens ya generados)
+// @ts-ignore (usado en la plantilla pug)
+const lexicalGroups = computed(() => buildLexicalGroups(tokens.value));
+// @ts-ignore (usado en la plantilla pug)
+const conversion = computed(() =>
+    selectedToken.value ? buildConversion(selectedToken.value.type, lexemeOf(selectedToken.value)) : null
 );
 
 // Un autómata por cada tipo de token presente en la entrada
@@ -207,8 +216,6 @@ main
                                 th #
                                 th Lexema
                                 th Token
-                                th Categoría
-                                th Posición
                                 th Patrón
                         tbody
                             tr.cursor-pointer(
@@ -219,9 +226,84 @@ main
                                 td.text-gray-500 {{ i + 1 }}
                                 td.font-mono(:class="getTokenClass(token.type)+'-color'") {{ lexemeOf(token) }}
                                 td.font-semibold {{ tokenTypeToString(token.type) }}
-                                td {{ tokenCategory(token.type) }}
-                                td.font-mono {{ `[${token.col_start}:${token.col_end}]` }}
                                 td.font-mono.text-gray-600 {{ TokenTypeToRegex(token.type) }}
+            TopLevelCardHeader
+                p.font-bold 2.1 Análisis léxico
+                small.text-gray-500 Tokens agrupados con sus lexemas y expresiones regulares.
+                .overflow-x-auto.mt-3
+                    table.report-table.report-green.w-full.text-sm
+                        thead
+                            tr
+                                th(rowspan="3") Token (Agrupador)
+                                th(rowspan="3") Lexemas
+                                th(colspan="3") Expresiones regulares
+                            tr
+                                th(rowspan="2") Notación Regex
+                                th(colspan="2") Notación por conjuntos
+                            tr
+                                th Lenguaje
+                                th Notación por conjuntos
+                        tbody
+                            tr(v-for="g in lexicalGroups" :key="g.type")
+                                td.font-semibold {{ g.name }}
+                                td.font-mono(:class="getTokenClass(g.type)+'-color'") {{ g.lexemes.join(', ') }}
+                                td.font-mono.text-gray-600 {{ g.regex }}
+                                td.font-mono {{ g.language }}
+                                td.font-mono {{ g.sets }}
+                            tr(v-if="!lexicalGroups.length")
+                                td.text-center.text-gray-500(colspan="5") Sin tokens para mostrar.
+            TopLevelCardHeader
+                p.font-bold 2.1.1 Máquinas abstractas
+                small.text-gray-500(v-if="selectedToken")
+                    | Conversión AFND → AFD del token
+                    strong.ml-1 {{ tokenTypeToString(selectedToken.type) }}
+                    | &nbsp;(lexema&nbsp;
+                    code.font-mono(:class="getTokenClass(selectedToken.type)+'-color'") {{ lexemeOf(selectedToken) }}
+                    | ). Selecciona otro lexema en la tabla para cambiarlo.
+                .flex.flex-col.gap-3.mt-3(class="lg:flex-row lg:items-center" v-if="conversion")
+                    .overflow-x-auto.min-w-0.flex-1
+                        table.report-table.report-yellow.machines-table.w-full.text-sm
+                            thead
+                                tr
+                                    th.machine-corner
+                                    th AFND
+                                    th.machine-arrow-col Conversión
+                                    th AFD
+                            tbody
+                                tr
+                                    th.machine-label Gráfico
+                                    td
+                                        AutomatonViewer(:automaton="conversion.nfa")
+                                    td.machine-arrow(rowspan="2" aria-label="Conversión de AFND a AFD") →
+                                    td
+                                        AutomatonViewer(:automaton="conversion.dfa")
+                                tr
+                                    th.machine-label Tabla
+                                    td.align-top
+                                        table.transition-table.font-mono
+                                            thead
+                                                tr
+                                                    th δ
+                                                    th(v-for="s in conversion.nfaSymbols" :key="s") {{ s }}
+                                            tbody
+                                                tr(v-for="r in conversion.nfaTable" :key="r.state")
+                                                    td.font-semibold {{ (r.start ? '→' : '') + (r.accepting ? '*' : '') + r.state }}
+                                                    td(v-for="(c, k) in r.cells" :key="k") {{ c }}
+                                    td.align-top
+                                        table.transition-table.font-mono
+                                            thead
+                                                tr
+                                                    th δ
+                                                    th Subconjunto
+                                                    th(v-for="s in conversion.dfaSymbols" :key="s") {{ s }}
+                                            tbody
+                                                tr(v-for="r in conversion.dfaTable" :key="r.state")
+                                                    td.font-semibold {{ (r.start ? '→' : '') + (r.accepting ? '*' : '') + r.state }}
+                                                    td.text-gray-600 {{ r.subset }}
+                                                    td(v-for="(c, k) in r.cells" :key="k") {{ c }}
+                        small.block.text-gray-500.mt-2 → estado inicial · * estado de aceptación · ∅ sin transición
+                    .jflap-note.font-bold.text-center.shrink-0 Validar en JFLAP
+                p.mt-3.text-sm.text-gray-500(v-else) Sin tokens para mostrar.
             TopLevelCardHeader
                 p.font-bold Autómatas Finitos
                 template(v-if="selectedToken && selectedAutomaton && selectedTrace")
@@ -292,6 +374,82 @@ main
     .row-selected:hover {
         background: #e3f2fd;
     }
+}
+
+.report-table {
+    border-collapse: collapse;
+
+    th,
+    td {
+        border: 1px solid #bfbfbf;
+        padding: 6px 10px;
+        background: #fff;
+        vertical-align: middle;
+    }
+
+    > thead th {
+        font-weight: 700;
+        text-align: center;
+    }
+}
+
+.report-green > thead th {
+    background: #e2efda;
+}
+
+.report-yellow > thead th,
+.report-yellow .machine-label {
+    background: #fff2cc;
+}
+
+.machines-table {
+    .machine-corner {
+        width: 90px;
+    }
+
+    .machine-label {
+        font-weight: 700;
+        text-align: center;
+        width: 90px;
+    }
+
+    > tbody > tr > td {
+        min-width: 260px;
+    }
+
+    .machine-arrow-col {
+        width: 110px;
+    }
+
+    > tbody > tr > td.machine-arrow {
+        min-width: 80px;
+        text-align: center;
+        font-size: 2.5rem;
+        line-height: 1;
+        color: #333;
+    }
+}
+
+.transition-table {
+    border-collapse: collapse;
+    margin: 0 auto;
+
+    th,
+    td {
+        border: 1px solid #dcdcdc;
+        padding: 3px 8px;
+        text-align: center;
+        white-space: nowrap;
+    }
+
+    th {
+        background: #fafafa;
+        font-weight: 600;
+    }
+}
+
+.jflap-note {
+    padding: 0 12px;
 }
 
 .automaton-card {
